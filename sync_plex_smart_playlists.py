@@ -244,8 +244,15 @@ def main():
             print("Scan: [dry-run] would trigger library scan")
         else:
             print("Triggering library scan...")
-            client.trigger_scan(section_id)
-            client.wait_for_scan(section_id, timeout=scan_timeout)
+            try:
+                client.trigger_scan(section_id)
+                client.wait_for_scan(section_id, timeout=scan_timeout)
+            except requests.exceptions.ConnectionError:
+                print(f"Error: lost connection to Plex during scan", file=sys.stderr)
+                sys.exit(1)
+            except requests.exceptions.HTTPError as e:
+                print(f"Error: scan failed — Plex returned {e.response.status_code}", file=sys.stderr)
+                sys.exit(1)
             print("  Scan complete.")
 
     # Determine folders to process
@@ -286,13 +293,17 @@ def main():
                     try:
                         client.delete_playlist(existing[folder])
                         playlist_id = client.create_smart_playlist(folder, parent_id, section_id, machine_id)
-                        track_count = client.get_track_count(playlist_id) if playlist_id else 0
-                        if track_count == 0:
-                            print(f"  Warning: overwritten '{folder}' but playlist has 0 tracks — check library scan")
+                        if playlist_id is None:
+                            print(f"  Error: overwritten '{folder}' but Plex returned no playlist ID")
                             errors += 1
                         else:
-                            print(f"  Overwritten: '{folder}' ({track_count} tracks)")
-                            created += 1
+                            track_count = client.get_track_count(playlist_id)
+                            if track_count == 0:
+                                print(f"  Warning: overwritten '{folder}' but playlist has 0 tracks — check library scan")
+                                errors += 1
+                            else:
+                                print(f"  Overwritten: '{folder}' ({track_count} tracks)")
+                                created += 1
                     except Exception as e:
                         print(f"  Error overwriting '{folder}': {e}")
                         errors += 1
@@ -306,13 +317,17 @@ def main():
             else:
                 try:
                     playlist_id = client.create_smart_playlist(folder, parent_id, section_id, machine_id)
-                    track_count = client.get_track_count(playlist_id) if playlist_id else 0
-                    if track_count == 0:
-                        print(f"  Warning: created '{folder}' but playlist has 0 tracks — check library scan")
+                    if playlist_id is None:
+                        print(f"  Error: created '{folder}' but Plex returned no playlist ID")
                         errors += 1
                     else:
-                        print(f"  Created: '{folder}' ({track_count} tracks)")
-                        created += 1
+                        track_count = client.get_track_count(playlist_id)
+                        if track_count == 0:
+                            print(f"  Warning: created '{folder}' but playlist has 0 tracks — check library scan")
+                            errors += 1
+                        else:
+                            print(f"  Created: '{folder}' ({track_count} tracks)")
+                            created += 1
                 except Exception as e:
                     print(f"  Error creating '{folder}': {e}")
                     errors += 1
