@@ -18,7 +18,7 @@ Automatically creates and maintains Plex smart playlists from the folder structu
 
 1. Connects to Plex using `PLEX_URL` + `PLEX_TOKEN`
 2. Optionally triggers a library scan and polls until complete
-3. Fetches the folder browser map (`GET /library/sections/{id}/folder`) to get a `{folder_name: parent_id}` mapping
+3. Fetches the folder browser map (`GET /library/sections/{id}/folder`) to get a `{folder_name: parent_id}` mapping. If `PLEX_AUDIO_ROOT` is set, does a two-step browse: first finds the named root folder's `parent_id`, then browses its children — scoping to a single library location when multiple exist.
 4. Determines folders to process — in "all" mode, uses the Plex folder map directly (no filesystem access required); in single-folder mode, optionally validates the path on disk if `AUDIO_BASE_PATH` is set
 5. Creates smart playlists using the folder browser URI: `server://{machine_id}/com.plexapp.plugins.library/library/sections/{id}/folder?parent={parent_id}`
 6. Validates each playlist has > 0 tracks after creation

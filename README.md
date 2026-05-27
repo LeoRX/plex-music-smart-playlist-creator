@@ -12,7 +12,7 @@ M:\music\
 
 ## How It Works
 
-The script connects to your Plex server, reads the folder structure under your configured audio base path, and creates a smart playlist for each subfolder. The playlist uses Plex's internal folder browser API so it **auto-updates** whenever new files are added to the folder — no need to re-run the script just because you downloaded new songs.
+The script connects to your Plex server, queries its folder browser API to discover subfolders in your music library, and creates a smart playlist for each one. The playlist filter is path-based so it **auto-updates** whenever new files are added to the folder — no need to re-run the script just because you downloaded new songs.
 
 ### What "smart" means
 
@@ -48,8 +48,14 @@ Edit `.env`:
 ```env
 PLEX_URL=http://192.168.1.100:32400
 PLEX_TOKEN=your-plex-token-here
-AUDIO_BASE_PATH=/path/to/your/music
 PLEX_MUSIC_LIBRARY=Music
+
+# Optional — needed only for local path validation in single-folder CLI mode
+AUDIO_BASE_PATH=/path/to/your/music
+
+# Optional — only if your Music library has multiple root locations
+# Set to the folder NAME (not full path) that contains your playlist subfolders
+# PLEX_AUDIO_ROOT=audio
 ```
 
 > **Finding your Plex token:** Sign in to [plex.tv](https://plex.tv), open any media item, click the three-dot menu → "Get Info" → "View XML". Your token is in the URL as `X-Plex-Token=...`. Full guide: https://support.plex.tv/articles/204059436
@@ -213,6 +219,9 @@ The folder exists on disk but Plex hasn't scanned it yet. Run without `--no-scan
 **"Warning: created 'X' but playlist has 0 tracks"**
 The playlist was created but matched no tracks. Usually means Plex hasn't finished indexing the folder. Wait a moment and re-run with `--force`.
 
+**"PLEX_AUDIO_ROOT 'x' not found in library. Available: ..."**
+Your Music library has multiple root locations and the folder name in `PLEX_AUDIO_ROOT` doesn't match any of them. The error message lists what's actually there — update `PLEX_AUDIO_ROOT` to match exactly.
+
 **"cannot reach Plex at http://..."**
 Check your `PLEX_URL` is correct and that Plex is running. If accessing remotely, ensure the port is reachable.
 
@@ -236,7 +245,11 @@ Plex smart playlists use a URI-based filter. This script uses Plex's **folder br
 server://{machine_id}/com.plexapp.plugins.library/library/sections/{id}/folder?parent={parent_id}
 ```
 
-This approach works regardless of how your Plex Music library is configured (single root path or multiple paths). It is more reliable than `track.location` (which only works when each subfolder is added as a separate library location) or `media.part.file` (which Plex does not support as a smart playlist filter).
+This is more reliable than `track.location` (only works when each subfolder is added as a separate library location) or `media.part.file` (Plex does not support it as a smart playlist filter).
+
+**Multi-root libraries:** if your Music library has more than one root location, set `PLEX_AUDIO_ROOT` to the folder name containing your playlists. The script then does a two-step browse: first finding that root's `parent_id` at the library level, then listing its children. This scopes playlist creation to only that location.
+
+**Filesystem independence:** folder lists are derived entirely from the Plex API — no local filesystem access required. `AUDIO_BASE_PATH` is only used for optional path validation in single-folder CLI mode, which makes the script portable to remote machines (e.g. Home Assistant).
 
 ## License
 
