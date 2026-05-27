@@ -122,8 +122,8 @@ All configuration lives in `.env` next to the script. The script resolves `.env`
 |---|---|---|---|
 | `PLEX_URL` | ✅ | — | Plex server URL including port, e.g. `http://192.168.1.100:32400` |
 | `PLEX_TOKEN` | ✅ | — | Plex authentication token |
-| `AUDIO_BASE_PATH` | ✅ | — | Absolute path to your root music folder |
 | `PLEX_MUSIC_LIBRARY` | ✅ | — | Name of your Plex Music library section, e.g. `Music` |
+| `AUDIO_BASE_PATH` | ❌ | — | Absolute path to your root music folder. Only needed for local path validation in single-folder CLI mode. Can be omitted when running on a remote machine (e.g. Home Assistant) — folder lists are derived from the Plex API instead. |
 | `SCAN_TIMEOUT` | ❌ | `120` | Seconds to wait for a library scan to finish before continuing |
 
 ## Claude Code Skill (optional)
@@ -147,6 +147,62 @@ python "/your/path/to/sync_plex_smart_playlists.py" $ARGUMENTS
 ```
 
 A ready-to-edit skill file is included at `plex-smart-list.md.example` — copy it to `~/.claude/commands/plex-smart-list.md` and update the path.
+
+## Home Assistant Integration (optional)
+
+If you run Home Assistant, you can automate playlist creation end-to-end using Plex webhooks (requires **Plex Pass**):
+
+```
+metube downloads → Plex scans → library.new webhook → HA → sync script
+```
+
+No polling. No always-running background process. Fires exactly once per new folder, at the moment Plex confirms the content exists.
+
+**1. Copy the script to your HA machine**
+
+```bash
+# e.g. into /config/scripts/
+cp sync_plex_smart_playlists.py /config/scripts/
+```
+
+Create `/config/scripts/.env` with only three variables (`AUDIO_BASE_PATH` not needed on HA):
+
+```env
+PLEX_URL=http://192.168.1.100:32400
+PLEX_TOKEN=your-plex-token-here
+PLEX_MUSIC_LIBRARY=Music
+```
+
+Install the dependency:
+
+```bash
+pip3 install requests
+```
+
+**2. Add to `configuration.yaml`**
+
+```yaml
+shell_command:
+  plex_smart_list: >-
+    python3 /config/scripts/sync_plex_smart_playlists.py
+    "{{ folder }}" --no-scan >> /config/scripts/plex-sync.log 2>&1
+```
+
+Restart HA (or reload the shell_command integration).
+
+**3. Add the automation**
+
+Import `home-assistant/automation-plex-new-music.yaml` via Settings → Automations → ⋮ → Import YAML.
+
+**4. Register the webhook in Plex**
+
+Settings → Webhooks → Add Webhook:
+
+```
+http://<your-ha-ip>:8123/api/webhook/plex-new-music
+```
+
+From this point on, whenever Plex detects a new track in a folder that doesn't yet have a smart playlist, it will be created automatically within seconds of the scan completing.
 
 ## Troubleshooting
 
