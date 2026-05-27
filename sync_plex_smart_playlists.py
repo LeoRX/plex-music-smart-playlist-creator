@@ -100,31 +100,48 @@ class PlexClient:
             f"Library section '{library_name}' not found. Available: {available}"
         )
 
-    def get_folder_map(self, section_id):
-        """Return {folder_name: parent_id} by browsing the section's top-level folders.
+    def get_folder_map(self, section_id, root_folder=None):
+        """Return {folder_name: parent_id} for playlist folders.
 
-        Uses the folder browser endpoint which works regardless of whether the library
-        has one root location or multiple — each subfolder gets a unique parent ID
-        that can be used directly in a smart playlist URI.
+        If root_folder is given, first locates that folder at the library root,
+        then browses its children. Use this when the Music library has multiple
+        root locations and you want to scope to a specific one (PLEX_AUDIO_ROOT).
+        When root_folder is None, browses the library root directly — correct for
+        single-root libraries.
         """
         xml_headers = {k: v for k, v in self.headers.items() if k != "Accept"}
-        r = requests.get(
-            f"{self.base_url}/library/sections/{section_id}/folder",
-            headers=xml_headers,
-            timeout=self.request_timeout,
-        )
-        r.raise_for_status()
-        root = ET.fromstring(r.text)
-        folder_map = {}
-        for item in root:
-            title = item.get("title")
-            key = item.get("key", "")
-            if title and "parent=" in key:
-                qs = parse_qs(urlparse(key).query)
-                parent_id = qs.get("parent", [None])[0]
-                if parent_id:
-                    folder_map[title] = parent_id
-        return folder_map
+
+        def _browse(parent_id=None):
+            params = {"parent": parent_id} if parent_id is not None else {}
+            r = requests.get(
+                f"{self.base_url}/library/sections/{section_id}/folder",
+                headers=xml_headers,
+                params=params,
+                timeout=self.request_timeout,
+            )
+            r.raise_for_status()
+            result = {}
+            for item in ET.fromstring(r.text):
+                title = item.get("title")
+                key = item.get("key", "")
+                if title and "parent=" in key:
+                    qs = parse_qs(urlparse(key).query)
+                    pid = qs.get("parent", [None])[0]
+                    if pid:
+                        result[title] = pid
+            return result
+
+        if root_folder:
+            root_map = _browse()
+            if root_folder not in root_map:
+                available = ", ".join(f"'{k}'" for k in sorted(root_map))
+                raise ValueError(
+                    f"PLEX_AUDIO_ROOT '{root_folder}' not found in library. "
+                    f"Available: {available}"
+                )
+            return _browse(parent_id=root_map[root_folder])
+
+        return _browse()
 
     def trigger_scan(self, section_id):
         r = requests.get(
@@ -259,7 +276,12 @@ def main():
 
     existing = client.get_smart_playlists()
     # folder_map: {folder_name: parent_id} from Plex's folder browser
-    folder_map = client.get_folder_map(section_id)
+    # Scoped to PLEX_AUDIO_ROOT if set, otherwise browses the library root.
+    try:
+        folder_map = client.get_folder_map(section_id, root_folder=env.get("PLEX_AUDIO_ROOT"))
+    except ValueError as e:
+        print(f"Error: {e}", file=sys.stderr)
+        sys.exit(1)
 
     if sync_all:
         # Derive folder list from Plex — no filesystem access needed

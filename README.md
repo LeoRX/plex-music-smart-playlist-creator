@@ -124,6 +124,7 @@ All configuration lives in `.env` next to the script. The script resolves `.env`
 | `PLEX_TOKEN` | ✅ | — | Plex authentication token |
 | `PLEX_MUSIC_LIBRARY` | ✅ | — | Name of your Plex Music library section, e.g. `Music` |
 | `AUDIO_BASE_PATH` | ❌ | — | Absolute path to your root music folder. Only needed for local path validation in single-folder CLI mode. Can be omitted when running on a remote machine (e.g. Home Assistant) — folder lists are derived from the Plex API instead. |
+| `PLEX_AUDIO_ROOT` | ❌ | — | Folder name (not full path) that scopes the Plex folder browse to a specific library location. Only needed when your Music library has **multiple root locations** and your playlist folders are under just one of them. Example: if playlists live under `M:\metube\audio`, set `PLEX_AUDIO_ROOT=audio`. Leave unset for single-root libraries. |
 | `SCAN_TIMEOUT` | ❌ | `120` | Seconds to wait for a library scan to finish before continuing |
 
 ## Claude Code Skill (optional)

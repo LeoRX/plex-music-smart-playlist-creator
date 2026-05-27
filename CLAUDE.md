@@ -37,6 +37,7 @@ Automatically creates and maintains Plex smart playlists from the folder structu
 | `PLEX_TOKEN` | ✅ | — | Plex auth token |
 | `PLEX_MUSIC_LIBRARY` | ✅ | — | Library section name e.g. `Music` |
 | `AUDIO_BASE_PATH` | ❌ | — | Root path containing playlist folders. Only needed for local path validation in single-folder CLI mode. Omit when running on a remote machine (e.g. Home Assistant). |
+| `PLEX_AUDIO_ROOT` | ❌ | — | Folder name (not full path) that scopes the Plex folder browse. Only needed when the Music library has multiple root locations. e.g. `audio` scopes to the `audio` subfolder within the library. |
 | `SCAN_TIMEOUT` | ❌ | `120` | Seconds to wait for library scan |
 
 ### Skill
