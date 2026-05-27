@@ -32,7 +32,6 @@ examples:
     python sync_plex_smart_playlists.py all --no-scan
 """
 
-import os
 import sys
 import time
 import argparse
@@ -204,7 +203,7 @@ def main():
     args = parser.parse_args()
 
     env = load_env()
-    required = ["PLEX_URL", "PLEX_TOKEN", "AUDIO_BASE_PATH", "PLEX_MUSIC_LIBRARY"]
+    required = ["PLEX_URL", "PLEX_TOKEN", "PLEX_MUSIC_LIBRARY"]
     missing = [k for k in required if not env.get(k)]
     if missing:
         print(f"Error: missing required .env variables: {', '.join(missing)}", file=sys.stderr)
@@ -216,8 +215,8 @@ def main():
         print("Error: SCAN_TIMEOUT must be an integer (seconds)", file=sys.stderr)
         sys.exit(1)
 
-    audio_base = Path(env["AUDIO_BASE_PATH"])
-    if not audio_base.exists():
+    audio_base = Path(env["AUDIO_BASE_PATH"]) if env.get("AUDIO_BASE_PATH") else None
+    if audio_base is not None and not audio_base.exists():
         print(f"Error: AUDIO_BASE_PATH does not exist: {audio_base}", file=sys.stderr)
         sys.exit(1)
 
@@ -257,22 +256,23 @@ def main():
 
     # Determine folders to process
     sync_all = not args.folder or args.folder.lower() == "all"
-    if sync_all:
-        folders = sorted(
-            d for d in os.listdir(audio_base)
-            if (audio_base / d).is_dir()
-        )
-    else:
-        target = audio_base / args.folder
-        if not target.is_dir():
-            print(f"Error: folder not found: {target}", file=sys.stderr)
-            sys.exit(1)
-        folders = [args.folder]
 
-    print(f"\nFolders to process: {len(folders)}")
     existing = client.get_smart_playlists()
     # folder_map: {folder_name: parent_id} from Plex's folder browser
     folder_map = client.get_folder_map(section_id)
+
+    if sync_all:
+        # Derive folder list from Plex — no filesystem access needed
+        folders = sorted(folder_map.keys())
+    else:
+        if audio_base is not None:
+            target = audio_base / args.folder
+            if not target.is_dir():
+                print(f"Error: folder not found: {target}", file=sys.stderr)
+                sys.exit(1)
+        folders = [args.folder]
+
+    print(f"\nFolders to process: {len(folders)}")
 
     created = skipped = errors = 0
 

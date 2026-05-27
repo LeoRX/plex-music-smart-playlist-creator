@@ -1,0 +1,63 @@
+################################################################################
+# Plex → Smart Playlist automation
+#
+# Fires when Plex detects new music in its library (library.new event).
+# Extracts the playlist folder name from the track's file path, then calls
+# the sync script to create a Plex smart playlist for that folder if it
+# doesn't already exist.
+#
+# Setup:
+#   1. Copy sync_plex_smart_playlists.py + .env to your HA machine
+#      (e.g. /config/scripts/)
+#   2. Install dependency: pip3 install requests
+#   3. Add the shell_command below to your configuration.yaml
+#   4. Add this automation (UI or automations.yaml)
+#   5. Register the webhook URL in Plex:
+#      Settings → Webhooks → Add Webhook:
+#      http://<ha-ip>:8123/api/webhook/plex-new-music
+#
+# shell_command entry (add to configuration.yaml):
+#   shell_command:
+#     plex_smart_list: >-
+#       python3 /config/scripts/sync_plex_smart_playlists.py
+#       "{{ folder }}" --no-scan >> /config/scripts/plex-sync.log 2>&1
+################################################################################
+
+alias: "Plex: Create smart playlist for new music folder"
+description: >
+  Triggered by Plex webhook when new music is added to the library.
+  Creates a smart playlist for the folder if one doesn't already exist.
+
+trigger:
+  - platform: webhook
+    webhook_id: plex-new-music
+    allowed_methods:
+      - POST
+    local_only: false
+
+condition:
+  # Only act on new library items in the Music section
+  - condition: template
+    value_template: >
+      {{ trigger.json is defined
+         and trigger.json.event == 'library.new'
+         and trigger.json.Metadata is defined
+         and trigger.json.Metadata.librarySectionTitle == 'Music' }}
+
+action:
+  - variables:
+      # Extract the first-level subfolder from the track's file path.
+      # Plex reports Windows paths: M:\metube\audio\Playlist Name\track.mp3
+      # Regex matches the segment immediately after the "audio" root folder,
+      # handling both / and \ as path separators.
+      folder_name: >-
+        {{ trigger.json.Metadata.Media[0].Part[0].file
+           | regex_findall('audio[/\\\\]([^/\\\\]+)[/\\\\]')
+           | first | default('') }}
+
+  - condition: template
+    value_template: "{{ folder_name != '' }}"
+
+  - service: shell_command.plex_smart_list
+    data:
+      folder: "{{ folder_name }}"
