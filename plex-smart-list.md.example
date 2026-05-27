@@ -1,0 +1,24 @@
+Run the Plex smart playlist sync script with the provided arguments.
+
+The script creates Plex smart playlists based on folder structure in the configured audio base path.
+Each smart playlist filters tracks dynamically by folder path — it auto-updates as new files are added.
+
+Usage examples:
+- `/plex-smart-list` — sync all folders (create missing playlists)
+- `/plex-smart-list all` — same as above (explicit)
+- `/plex-smart-list "90's Hits"` — create playlist for a single folder (use quotes for spaces/special chars)
+- `/plex-smart-list all --force` — overwrite all existing playlists
+- `/plex-smart-list all --dry-run` — preview what would be created/skipped, no changes made
+- `/plex-smart-list all --no-scan` — skip Plex library scan (faster for frequent runs)
+
+Run the script by executing this command, passing through all arguments the user provided:
+
+```bash
+python "/path/to/sync_plex_smart_playlists.py" $ARGUMENTS
+```
+
+Update the path above to wherever you cloned the repo, then copy this file to:
+  ~/.claude/commands/plex-smart-list.md
+
+Report the full output back to the user. If there are errors, explain what likely caused them
+(wrong token, Plex unreachable, folder not found, etc.).

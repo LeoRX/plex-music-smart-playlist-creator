@@ -1,0 +1,186 @@
+# Plex Smart Playlist Sync
+
+Automatically creates and maintains **Plex smart playlists** from your music folder structure. Each subfolder becomes a playlist that dynamically updates as new tracks are added — no manual playlist management needed.
+
+```
+M:\music\
+├── 90's Hits\          →  Plex smart playlist "90's Hits"
+├── Chill Vibes\        →  Plex smart playlist "Chill Vibes"
+├── Electronic Focus\   →  Plex smart playlist "Electronic Focus"
+└── Road trip\          →  Plex smart playlist "Road trip"
+```
+
+## How It Works
+
+The script connects to your Plex server, reads the folder structure under your configured audio base path, and creates a smart playlist for each subfolder. The playlist uses Plex's internal folder browser API so it **auto-updates** whenever new files are added to the folder — no need to re-run the script just because you downloaded new songs.
+
+### What "smart" means
+
+A Plex smart playlist is filter-based, not a static list of tracks. When you open it, Plex runs the filter in real time. Add 10 new songs to a folder → they appear in the playlist automatically.
+
+## Requirements
+
+- Python 3.8+
+- A running Plex Media Server (local or remote)
+- Your music folders already added to a Plex Music library
+- `requests` library (`pip install requests`)
+
+## Setup
+
+**1. Clone the repo and install dependencies**
+
+```bash
+git clone <repo-url>
+cd plex-smart-playlist-sync
+pip install -r requirements.txt
+```
+
+**2. Configure your `.env`**
+
+Copy the example and fill in your values:
+
+```bash
+cp .env.example .env
+```
+
+Edit `.env`:
+
+```env
+PLEX_URL=http://192.168.1.100:32400
+PLEX_TOKEN=your-plex-token-here
+AUDIO_BASE_PATH=/path/to/your/music
+PLEX_MUSIC_LIBRARY=Music
+```
+
+> **Finding your Plex token:** Sign in to [plex.tv](https://plex.tv), open any media item, click the three-dot menu → "Get Info" → "View XML". Your token is in the URL as `X-Plex-Token=...`. Full guide: https://support.plex.tv/articles/204059436
+
+**3. Configure your Plex Music library**
+
+In Plex, your Music library should be set up with your **root music folder** as the library path (e.g. `/path/to/your/music` — the folder that *contains* your playlist subfolders, not the subfolders themselves). Each subfolder will then be discovered as a separate playlist.
+
+## Usage
+
+```bash
+# Create playlists for all folders (skips existing ones)
+python sync_plex_smart_playlists.py
+
+# Explicit "all"
+python sync_plex_smart_playlists.py all
+
+# Single folder only (use quotes for names with spaces or special characters)
+python sync_plex_smart_playlists.py "90's Hits"
+
+# Overwrite existing playlists
+python sync_plex_smart_playlists.py all --force
+
+# Preview what would happen — no changes made
+python sync_plex_smart_playlists.py all --dry-run
+
+# Skip the library scan (faster for frequent runs when library is up to date)
+python sync_plex_smart_playlists.py all --no-scan
+```
+
+### Typical workflow
+
+First run — create all playlists:
+```bash
+python sync_plex_smart_playlists.py all
+```
+
+After adding a new music folder:
+```bash
+python sync_plex_smart_playlists.py "New Folder Name"
+```
+
+After reorganising folders:
+```bash
+python sync_plex_smart_playlists.py all --force
+```
+
+### Output
+
+```
+Connecting to Plex...
+  Library: 'Music' (section 11)
+Triggering library scan...
+  Scan complete.
+
+Folders to process: 4
+  Created: '90's Hits' (37 tracks)
+  Created: 'Chill Vibes' (82 tracks)
+  Skipping 'Electronic Focus' (already exists, use --force to overwrite)
+  Created: 'Road trip' (7 tracks)
+
+Done. Created: 3  Skipped: 1  Errors: 0
+```
+
+## Configuration Reference
+
+All configuration lives in `.env` next to the script. The script resolves `.env` relative to its own file path, so it works from any working directory.
+
+| Variable | Required | Default | Description |
+|---|---|---|---|
+| `PLEX_URL` | ✅ | — | Plex server URL including port, e.g. `http://192.168.1.100:32400` |
+| `PLEX_TOKEN` | ✅ | — | Plex authentication token |
+| `AUDIO_BASE_PATH` | ✅ | — | Absolute path to your root music folder |
+| `PLEX_MUSIC_LIBRARY` | ✅ | — | Name of your Plex Music library section, e.g. `Music` |
+| `SCAN_TIMEOUT` | ❌ | `120` | Seconds to wait for a library scan to finish before continuing |
+
+## Claude Code Skill (optional)
+
+If you use [Claude Code](https://claude.ai/code), you can register this as a slash command for quick access from anywhere in your terminal.
+
+**1. Edit `~/.claude/commands/plex-smart-list.md`** and update the script path to wherever you cloned this repo:
+
+```markdown
+Run the Plex smart playlist sync script with the provided arguments.
+...
+python "/your/path/to/sync_plex_smart_playlists.py" $ARGUMENTS
+```
+
+**2. Use it from any directory:**
+
+```
+/plex-smart-list all
+/plex-smart-list "90's Hits"
+/plex-smart-list all --force --dry-run
+```
+
+A ready-to-edit skill file is included at `plex-smart-list.md.example` — copy it to `~/.claude/commands/plex-smart-list.md` and update the path.
+
+## Troubleshooting
+
+**"not yet indexed by Plex — try without --no-scan"**
+The folder exists on disk but Plex hasn't scanned it yet. Run without `--no-scan` to trigger a scan first.
+
+**"Warning: created 'X' but playlist has 0 tracks"**
+The playlist was created but matched no tracks. Usually means Plex hasn't finished indexing the folder. Wait a moment and re-run with `--force`.
+
+**"cannot reach Plex at http://..."**
+Check your `PLEX_URL` is correct and that Plex is running. If accessing remotely, ensure the port is reachable.
+
+**"Plex returned 401 — check PLEX_TOKEN"**
+Your token is invalid or expired. Retrieve a fresh token from Plex (see Setup step 2).
+
+**Scan times out**
+Increase `SCAN_TIMEOUT` in your `.env`. Large libraries can take several minutes to scan.
+
+**Folders with special characters aren't found**
+Pass the folder name in quotes exactly as it appears on disk:
+```bash
+python sync_plex_smart_playlists.py "CAFÉ MUSIC ~Ghibli Jazz~"
+```
+
+## How the Filter Works (technical)
+
+Plex smart playlists use a URI-based filter. This script uses Plex's **folder browser API** (`/library/sections/{id}/folder`) to get a unique `parent` ID for each subfolder, then creates smart playlists using that ID:
+
+```
+server://{machine_id}/com.plexapp.plugins.library/library/sections/{id}/folder?parent={parent_id}
+```
+
+This approach works regardless of how your Plex Music library is configured (single root path or multiple paths). It is more reliable than `track.location` (which only works when each subfolder is added as a separate library location) or `media.part.file` (which Plex does not support as a smart playlist filter).
+
+## License
+
+MIT
