@@ -209,6 +209,13 @@ Restart HA (or reload the shell_command integration).
 
 Import `home-assistant/automation-plex-new-music.yaml` via Settings → Automations → ⋮ → Import YAML.
 
+Then open the automation and update the `base_path` variable to match your `SMART_PLAYLIST_FOLDERS` path (use forward slashes, all lowercase):
+
+```yaml
+- variables:
+    base_path: "m:/metube/audio"   # ← change this
+```
+
 **4. Register the webhook in Plex**
 
 Settings → Webhooks → Add Webhook:
@@ -229,6 +236,9 @@ The playlist was created but matched no tracks. Usually means Plex hasn't finish
 
 **Folders from the wrong library location are getting playlists**
 Set `SMART_PLAYLIST_FOLDERS` to the full path of your playlist location (e.g. `M:\metube\audio`). The script will then filter to only folders whose tracks live under that path, ignoring other library locations.
+
+**HA automation fires for folders from the wrong library location**
+Update the `base_path` variable inside the automation to match your `SMART_PLAYLIST_FOLDERS` path (forward slashes, all lowercase, no trailing slash). Example: `m:/metube/audio`. The automation will only act on files whose path starts with this prefix — all other library roots are silently ignored.
 
 **"Note: SMART_PLAYLIST_FOLDERS is set but ignored in single-folder mode"**
 This is expected behaviour. When you name a specific folder on the command line, the location filter is bypassed — the playlist is always created regardless of which library location the folder belongs to. Only `all` mode respects `SMART_PLAYLIST_FOLDERS`.

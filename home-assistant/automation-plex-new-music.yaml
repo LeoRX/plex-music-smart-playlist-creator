@@ -21,43 +21,77 @@
 #     plex_smart_list: >-
 #       python3 /config/scripts/sync_plex_smart_playlists.py
 #       "{{ folder }}" --no-scan >> /config/scripts/plex-sync.log 2>&1
+#
+# Note: Plex sends webhooks as multipart/form-data (not JSON), so
+# trigger.json is always null. The payload is parsed from
+# trigger.data.payload instead.
 ################################################################################
 
-alias: "Plex: Create smart playlist for new music folder"
-description: >
+alias: "Plex: Create smart playlist for metube music folder"
+description: |
   Triggered by Plex webhook when new music is added to the library.
   Creates a smart playlist for the folder if one doesn't already exist.
 
-trigger:
-  - platform: webhook
+  Plex sends webhooks as multipart/form-data (not JSON), so trigger.json
+  is always null — we parse trigger.data.payload instead.
+
+triggers:
+  - trigger: webhook
     webhook_id: plex-new-music
     allowed_methods:
       - POST
     local_only: false
 
-condition:
-  # Only act on new library items in the Music section
+conditions:
+  # Only act on new-library events for music types.
+  # Plex may fire library.new multiple times per scan (artist, album, track);
+  # all three types are allowed here. Duplicate runs are safe — the sync
+  # script skips playlists that already exist.
   - condition: template
-    value_template: >
-      {{ trigger.json is defined
-         and trigger.json.event == 'library.new'
-         and trigger.json.Metadata is defined
-         and trigger.json.Metadata.librarySectionTitle == 'Music' }}
+    value_template: >-
+      {% set payload = trigger.data.payload | default('{}') | from_json %}
+      {{ payload.event | default('') == 'library.new'
+         and payload.Metadata.librarySectionTitle | default('') == 'Music'
+         and payload.Metadata.type | default('') in ('artist', 'album', 'track') }}
 
-action:
+actions:
+  # ── The only value you need to configure ─────────────────────────────────
+  # Must match SMART_PLAYLIST_FOLDERS in your sync script's .env file.
+  # Use forward slashes, all lowercase. No trailing slash.
   - variables:
-      # Extract the first-level subfolder from the track's file path.
-      # Plex reports Windows paths: M:\metube\audio\Playlist Name\track.mp3
-      # Regex matches the segment immediately after the "audio" root folder,
-      # handling both / and \ as path separators.
+      base_path: "m:/metube/audio"
+
+  # Extract the playlist folder name from the webhook payload.
+  #
+  # Plex fires library.new with different payload shapes per media type:
+  #   artist → Metadata.Location[0].path  e.g. M:\metube\audio\Classical Calm
+  #   album  → Metadata.Location[0].path  e.g. M:\metube\audio\Classical Calm\Album Name
+  #   track  → Metadata.Media[0].Part[0].file  e.g. M:\metube\audio\Classical Calm\Album\track.mp3
+  #
+  # We try Location first (artist events), fall back to Media.Part (track events).
+  # Stripping the base_path prefix and taking the first remaining segment gives
+  # the correct top-level folder name for all three variants.
+  # Returns empty string if the path is not under base_path — which stops
+  # the automation via the folder_name != '' check below.
+  - variables:
       folder_name: >-
-        {{ trigger.json.Metadata.Media[0].Part[0].file
-           | regex_findall('audio[/\\\\]([^/\\\\]+)[/\\\\]')
-           | first | default('') }}
+        {% set payload = trigger.data.payload | default('{}') | from_json %}
+        {% set meta = payload.Metadata | default({}) %}
+        {% set locations = meta.Location | default([]) %}
+        {% set loc_path = locations[0].path if locations | count > 0 else '' %}
+        {% set media_list = meta.Media | default([]) %}
+        {% set parts = media_list[0].Part if media_list | count > 0 else [] %}
+        {% set media_path = parts[0].file if parts | count > 0 else '' %}
+        {% set norm = (loc_path or media_path) | replace('\\', '/') | lower %}
+        {% if norm.startswith(base_path ~ '/') %}
+          {{ norm[base_path | length + 1:].split('/')[0] }}
+        {% else %}
+          {{ '' }}
+        {% endif %}
 
   - condition: template
     value_template: "{{ folder_name != '' }}"
 
-  - service: shell_command.plex_smart_list
+  - action: shell_command.plex_smart_list
     data:
       folder: "{{ folder_name }}"
