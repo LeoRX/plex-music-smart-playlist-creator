@@ -27,7 +27,7 @@
 # trigger.data.payload instead.
 ################################################################################
 
-alias: "Plex: Create smart playlist for metube music folder"
+alias: "Plex: Create smart playlist for youtube music folder"
 description: |
   Triggered by Plex webhook when new music is added to the library.
   Creates a smart playlist for the folder if one doesn't already exist.
@@ -59,14 +59,14 @@ actions:
   # Must match SMART_PLAYLIST_FOLDERS in your sync script's .env file.
   # Use forward slashes, all lowercase. No trailing slash.
   - variables:
-      base_path: "m:/metube/audio"
+      base_path: "m:/youtube/audio"
 
   # Extract the playlist folder name from the webhook payload.
   #
   # Plex fires library.new with different payload shapes per media type:
-  #   artist → Metadata.Location[0].path  e.g. M:\metube\audio\Classical Calm
-  #   album  → Metadata.Location[0].path  e.g. M:\metube\audio\Classical Calm\Album Name
-  #   track  → Metadata.Media[0].Part[0].file  e.g. M:\metube\audio\Classical Calm\Album\track.mp3
+  #   artist → Metadata.Location[0].path  e.g. M:\youtube\audio\Classical Calm
+  #   album  → Metadata.Location[0].path  e.g. M:\youtube\audio\Classical Calm\Album Name
+  #   track  → Metadata.Media[0].Part[0].file  e.g. M:\youtube\audio\Classical Calm\Album\track.mp3
   #
   # We try Location first (artist events), fall back to Media.Part (track events).
   # Stripping the base_path prefix and taking the first remaining segment gives

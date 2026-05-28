@@ -5,7 +5,7 @@
 
 ## Problem
 
-Music is downloaded via metube into playlist folders under a configured audio base path. Plex has these files in a Music library, but requires manual playlist management. The goal is to automate creation of Plex smart playlists — one per folder — so each playlist dynamically reflects its folder's contents as new files are added.
+Music is downloaded via youtube into playlist folders under a configured audio base path. Plex has these files in a Music library, but requires manual playlist management. The goal is to automate creation of Plex smart playlists — one per folder — so each playlist dynamically reflects its folder's contents as new files are added.
 
 ## Solution
 

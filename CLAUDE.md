@@ -2,7 +2,7 @@
 
 ## Project: Plex Smart Playlist Sync
 
-Automatically creates and maintains Plex smart playlists from the folder structure under `M:\metube\audio`. Each subfolder becomes a smart playlist that auto-updates as new tracks are added.
+Automatically creates and maintains Plex smart playlists from the folder structure under `M:\youtube\audio`. Each subfolder becomes a smart playlist that auto-updates as new tracks are added.
 
 ### Key Files
 
