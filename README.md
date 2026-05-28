@@ -50,11 +50,7 @@ PLEX_URL=http://192.168.1.100:32400
 PLEX_TOKEN=your-plex-token-here
 PLEX_MUSIC_LIBRARY=Music
 
-# Optional — needed only for local path validation in single-folder CLI mode
-AUDIO_BASE_PATH=/path/to/your/music
-
 # Optional — only if your Music library has multiple root locations
-# Set to the folder NAME (not full path) that contains your playlist subfolders
 # SMART_PLAYLIST_FOLDERS=audio
 ```
 
@@ -129,7 +125,6 @@ All configuration lives in `.env` next to the script. The script resolves `.env`
 | `PLEX_URL` | ✅ | — | Plex server URL including port, e.g. `http://192.168.1.100:32400` |
 | `PLEX_TOKEN` | ✅ | — | Plex authentication token |
 | `PLEX_MUSIC_LIBRARY` | ✅ | — | Name of your Plex Music library section, e.g. `Music` |
-| `AUDIO_BASE_PATH` | ❌ | — | Absolute path to your root music folder. Only needed for local path validation in single-folder CLI mode. Can be omitted when running on a remote machine (e.g. Home Assistant) — folder lists are derived from the Plex API instead. |
 | `SMART_PLAYLIST_FOLDERS` | ❌ | — | Folder name (not full path) that scopes the Plex folder browse to a specific library location. Only needed when your Music library has **multiple root locations** and your playlist folders are under just one of them. Example: if playlists live under `M:\metube\audio`, set `SMART_PLAYLIST_FOLDERS=audio`. Leave unset for single-root libraries. |
 | `SCAN_TIMEOUT` | ❌ | `120` | Seconds to wait for a library scan to finish before continuing |
 
@@ -172,7 +167,7 @@ No polling. No always-running background process. Fires exactly once per new fol
 cp sync_plex_smart_playlists.py /config/scripts/
 ```
 
-Create `/config/scripts/.env` with only three variables (`AUDIO_BASE_PATH` not needed on HA):
+Create `/config/scripts/.env`:
 
 ```env
 PLEX_URL=http://192.168.1.100:32400
@@ -249,7 +244,7 @@ This is more reliable than `track.location` (only works when each subfolder is a
 
 **Multi-root libraries:** if your Music library has more than one root location, set `SMART_PLAYLIST_FOLDERS` to the folder name containing your playlists. The script then does a two-step browse: first finding that root's `parent_id` at the library level, then listing its children. This scopes playlist creation to only that location.
 
-**Filesystem independence:** folder lists are derived entirely from the Plex API — no local filesystem access required. `AUDIO_BASE_PATH` is only used for optional path validation in single-folder CLI mode, which makes the script portable to remote machines (e.g. Home Assistant).
+**Filesystem independence:** folder lists are derived entirely from the Plex API — no local filesystem access required, making the script portable to any machine with network access to Plex (e.g. Home Assistant).
 
 ## License
 

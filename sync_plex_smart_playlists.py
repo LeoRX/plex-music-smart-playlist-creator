@@ -2,7 +2,7 @@
 """
 sync_plex_smart_playlists.py
 
-Creates Plex smart playlists for each folder in the configured audio base path.
+Creates Plex smart playlists from your music library's folder structure.
 Each playlist filters tracks by folder path so it auto-updates as files are added.
 
 Usage:
@@ -19,11 +19,9 @@ Required .env variables (in same directory as this script):
     PLEX_MUSIC_LIBRARY  name of the Plex Music library section (e.g. Music)
 
 Optional .env variables:
-    AUDIO_BASE_PATH     path to folder containing your music playlist directories
-                        (only needed for local path validation in single-folder mode)
-    SMART_PLAYLIST_FOLDERS     folder name (not full path) to scope the Plex folder browse
-                        (only needed when the Music library has multiple root locations)
-    SCAN_TIMEOUT        seconds to wait for library scan to finish (default: 120)
+    SMART_PLAYLIST_FOLDERS  folder name (not full path) to scope the Plex folder browse
+                            (only needed when the Music library has multiple root locations)
+    SCAN_TIMEOUT            seconds to wait for library scan to finish (default: 120)
 """
 
 USAGE_EXAMPLES = """
@@ -235,11 +233,6 @@ def main():
         print("Error: SCAN_TIMEOUT must be an integer (seconds)", file=sys.stderr)
         sys.exit(1)
 
-    audio_base = Path(env["AUDIO_BASE_PATH"]) if env.get("AUDIO_BASE_PATH") else None
-    if audio_base is not None and not audio_base.exists():
-        print(f"Error: AUDIO_BASE_PATH does not exist: {audio_base}", file=sys.stderr)
-        sys.exit(1)
-
     client = PlexClient(env["PLEX_URL"], env["PLEX_TOKEN"])
 
     print("Connecting to Plex...")
@@ -287,14 +280,8 @@ def main():
         sys.exit(1)
 
     if sync_all:
-        # Derive folder list from Plex — no filesystem access needed
         folders = sorted(folder_map.keys())
     else:
-        if audio_base is not None:
-            target = audio_base / args.folder
-            if not target.is_dir():
-                print(f"Error: folder not found: {target}", file=sys.stderr)
-                sys.exit(1)
         folders = [args.folder]
 
     print(f"\nFolders to process: {len(folders)}")
@@ -306,13 +293,9 @@ def main():
 
         if parent_id is None:
             if sync_all:
-                # Shouldn't happen — folder_map drives the list in all-mode
                 print(f"  Skipping '{folder}' (not yet indexed by Plex — try without --no-scan)")
-            elif audio_base is None:
-                # No local path to validate against — folder name came from the user
-                print(f"  Error: '{folder}' not found in Plex — check spelling and that Plex has scanned it")
             else:
-                print(f"  Skipping '{folder}' (not yet indexed by Plex — try without --no-scan)")
+                print(f"  Error: '{folder}' not found in Plex — check spelling and that Plex has scanned it")
             errors += 1
             continue
 
