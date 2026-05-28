@@ -21,7 +21,7 @@ Required .env variables (in same directory as this script):
 Optional .env variables:
     AUDIO_BASE_PATH     path to folder containing your music playlist directories
                         (only needed for local path validation in single-folder mode)
-    PLEX_AUDIO_ROOT     folder name (not full path) to scope the Plex folder browse
+    SMART_PLAYLIST_FOLDERS     folder name (not full path) to scope the Plex folder browse
                         (only needed when the Music library has multiple root locations)
     SCAN_TIMEOUT        seconds to wait for library scan to finish (default: 120)
 """
@@ -108,7 +108,7 @@ class PlexClient:
 
         If root_folder is given, first locates that folder at the library root,
         then browses its children. Use this when the Music library has multiple
-        root locations and you want to scope to a specific one (PLEX_AUDIO_ROOT).
+        root locations and you want to scope to a specific one (SMART_PLAYLIST_FOLDERS).
         When root_folder is None, browses the library root directly — correct for
         single-root libraries.
         """
@@ -139,7 +139,7 @@ class PlexClient:
             if root_folder not in root_map:
                 available = ", ".join(f"'{k}'" for k in sorted(root_map))
                 raise ValueError(
-                    f"PLEX_AUDIO_ROOT '{root_folder}' not found in library. "
+                    f"SMART_PLAYLIST_FOLDERS '{root_folder}' not found in library. "
                     f"Available: {available}"
                 )
             return _browse(parent_id=root_map[root_folder])
@@ -279,9 +279,9 @@ def main():
 
     existing = client.get_smart_playlists()
     # folder_map: {folder_name: parent_id} from Plex's folder browser
-    # Scoped to PLEX_AUDIO_ROOT if set, otherwise browses the library root.
+    # Scoped to SMART_PLAYLIST_FOLDERS if set, otherwise browses the library root.
     try:
-        folder_map = client.get_folder_map(section_id, root_folder=env.get("PLEX_AUDIO_ROOT"))
+        folder_map = client.get_folder_map(section_id, root_folder=env.get("SMART_PLAYLIST_FOLDERS"))
     except ValueError as e:
         print(f"Error: {e}", file=sys.stderr)
         sys.exit(1)

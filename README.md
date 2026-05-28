@@ -55,7 +55,7 @@ AUDIO_BASE_PATH=/path/to/your/music
 
 # Optional — only if your Music library has multiple root locations
 # Set to the folder NAME (not full path) that contains your playlist subfolders
-# PLEX_AUDIO_ROOT=audio
+# SMART_PLAYLIST_FOLDERS=audio
 ```
 
 > **Finding your Plex token:** Sign in to [plex.tv](https://plex.tv), open any media item, click the three-dot menu → "Get Info" → "View XML". Your token is in the URL as `X-Plex-Token=...`. Full guide: https://support.plex.tv/articles/204059436
@@ -130,7 +130,7 @@ All configuration lives in `.env` next to the script. The script resolves `.env`
 | `PLEX_TOKEN` | ✅ | — | Plex authentication token |
 | `PLEX_MUSIC_LIBRARY` | ✅ | — | Name of your Plex Music library section, e.g. `Music` |
 | `AUDIO_BASE_PATH` | ❌ | — | Absolute path to your root music folder. Only needed for local path validation in single-folder CLI mode. Can be omitted when running on a remote machine (e.g. Home Assistant) — folder lists are derived from the Plex API instead. |
-| `PLEX_AUDIO_ROOT` | ❌ | — | Folder name (not full path) that scopes the Plex folder browse to a specific library location. Only needed when your Music library has **multiple root locations** and your playlist folders are under just one of them. Example: if playlists live under `M:\metube\audio`, set `PLEX_AUDIO_ROOT=audio`. Leave unset for single-root libraries. |
+| `SMART_PLAYLIST_FOLDERS` | ❌ | — | Folder name (not full path) that scopes the Plex folder browse to a specific library location. Only needed when your Music library has **multiple root locations** and your playlist folders are under just one of them. Example: if playlists live under `M:\metube\audio`, set `SMART_PLAYLIST_FOLDERS=audio`. Leave unset for single-root libraries. |
 | `SCAN_TIMEOUT` | ❌ | `120` | Seconds to wait for a library scan to finish before continuing |
 
 ## Claude Code Skill (optional)
@@ -219,8 +219,8 @@ The folder exists on disk but Plex hasn't scanned it yet. Run without `--no-scan
 **"Warning: created 'X' but playlist has 0 tracks"**
 The playlist was created but matched no tracks. Usually means Plex hasn't finished indexing the folder. Wait a moment and re-run with `--force`.
 
-**"PLEX_AUDIO_ROOT 'x' not found in library. Available: ..."**
-Your Music library has multiple root locations and the folder name in `PLEX_AUDIO_ROOT` doesn't match any of them. The error message lists what's actually there — update `PLEX_AUDIO_ROOT` to match exactly.
+**"SMART_PLAYLIST_FOLDERS 'x' not found in library. Available: ..."**
+Your Music library has multiple root locations and the folder name in `SMART_PLAYLIST_FOLDERS` doesn't match any of them. The error message lists what's actually there — update `SMART_PLAYLIST_FOLDERS` to match exactly.
 
 **"cannot reach Plex at http://..."**
 Check your `PLEX_URL` is correct and that Plex is running. If accessing remotely, ensure the port is reachable.
@@ -247,7 +247,7 @@ server://{machine_id}/com.plexapp.plugins.library/library/sections/{id}/folder?p
 
 This is more reliable than `track.location` (only works when each subfolder is added as a separate library location) or `media.part.file` (Plex does not support it as a smart playlist filter).
 
-**Multi-root libraries:** if your Music library has more than one root location, set `PLEX_AUDIO_ROOT` to the folder name containing your playlists. The script then does a two-step browse: first finding that root's `parent_id` at the library level, then listing its children. This scopes playlist creation to only that location.
+**Multi-root libraries:** if your Music library has more than one root location, set `SMART_PLAYLIST_FOLDERS` to the folder name containing your playlists. The script then does a two-step browse: first finding that root's `parent_id` at the library level, then listing its children. This scopes playlist creation to only that location.
 
 **Filesystem independence:** folder lists are derived entirely from the Plex API — no local filesystem access required. `AUDIO_BASE_PATH` is only used for optional path validation in single-folder CLI mode, which makes the script portable to remote machines (e.g. Home Assistant).
 
