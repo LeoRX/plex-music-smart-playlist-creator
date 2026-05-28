@@ -19,7 +19,7 @@ Automatically creates and maintains Plex smart playlists from the folder structu
 1. Connects to Plex using `PLEX_URL` + `PLEX_TOKEN`
 2. Optionally triggers a library scan and polls until complete
 3. Fetches the folder browser map (`GET /library/sections/{id}/folder`) to get a `{folder_name: parent_id}` mapping. Plex always returns a flat list of all top-level folders across all library locations.
-4. If `PLEX_LOCATION_PATH` is set, queries all tracks (`type=10`) and filters the folder map to only folders whose tracks have file paths under that location path — correctly scoping to one library location even when Plex flattens multiple roots.
+4. If `SMART_PLAYLIST_FOLDERS` is set, queries all tracks (`type=10`) and filters the folder map to only folders whose tracks have file paths under that location path — correctly scoping to one library location even when Plex flattens multiple roots.
 5. Determines folders to process — in "all" mode uses the (filtered) folder map; in single-folder mode uses the name passed on the CLI
 5. Creates smart playlists using the folder browser URI: `server://{machine_id}/com.plexapp.plugins.library/library/sections/{id}/folder?parent={parent_id}`
 6. Validates each playlist has > 0 tracks after creation
@@ -37,7 +37,7 @@ Automatically creates and maintains Plex smart playlists from the folder structu
 | `PLEX_URL` | ✅ | — | Plex server URL e.g. `http://10.1.1.235:32400` |
 | `PLEX_TOKEN` | ✅ | — | Plex auth token |
 | `PLEX_MUSIC_LIBRARY` | ✅ | — | Library section name e.g. `Music` |
-| `PLEX_LOCATION_PATH` | ❌ | — | Full filesystem path of the library location whose folders should get smart playlists. Only needed when the Music library has multiple root locations. Plex flattens all locations into one list — this filters by inspecting track file paths. |
+| `SMART_PLAYLIST_FOLDERS` | ❌ | — | Full filesystem path of the library location whose folders should get smart playlists. Only needed when the Music library has multiple root locations. Plex flattens all locations into one list — this filters by inspecting track file paths. |
 | `SCAN_TIMEOUT` | ❌ | `120` | Seconds to wait for library scan |
 
 ### Skill
@@ -46,7 +46,7 @@ Automatically creates and maintains Plex smart playlists from the folder structu
 
 ### Home Assistant Integration
 
-`home-assistant/automation-plex-new-music.yaml` is a HA webhook automation that fires on Plex's `library.new` event. When Plex detects new music during a scan, it POSTs to HA, which extracts the folder name from the track file path and calls the sync script with `--no-scan`. If `PLEX_LOCATION_PATH` is set, the script will only create a playlist if the folder belongs to that location. Requires Plex Pass (webhooks are a Plex Pass feature).
+`home-assistant/automation-plex-new-music.yaml` is a HA webhook automation that fires on Plex's `library.new` event. When Plex detects new music during a scan, it POSTs to HA, which extracts the folder name from the track file path and calls the sync script with `--no-scan`. If `SMART_PLAYLIST_FOLDERS` is set, the script will only create a playlist if the folder belongs to that location. Requires Plex Pass (webhooks are a Plex Pass feature).
 
 ---
 

@@ -19,7 +19,7 @@ Required .env variables (in same directory as this script):
     PLEX_MUSIC_LIBRARY  name of the Plex Music library section (e.g. Music)
 
 Optional .env variables:
-    PLEX_LOCATION_PATH  full path of the library location whose folders get playlists
+    SMART_PLAYLIST_FOLDERS  full path of the library location whose folders get playlists
                         (only needed when the Music library has multiple root locations)
     SCAN_TIMEOUT        seconds to wait for library scan to finish (default: 120)
 """
@@ -270,11 +270,11 @@ def main():
     existing = client.get_smart_playlists()
     folder_map = client.get_folder_map(section_id)
 
-    # If PLEX_LOCATION_PATH is set, filter folder_map to only folders whose
+    # If SMART_PLAYLIST_FOLDERS is set, filter folder_map to only folders whose
     # tracks live under that path. This handles multi-root libraries where
     # Plex flattens all locations into a single folder list.
-    if env.get("PLEX_LOCATION_PATH"):
-        location_folders = client.get_folders_for_location(section_id, env["PLEX_LOCATION_PATH"])
+    if env.get("SMART_PLAYLIST_FOLDERS"):
+        location_folders = client.get_folders_for_location(section_id, env["SMART_PLAYLIST_FOLDERS"])
         folder_map = {k: v for k, v in folder_map.items() if k in location_folders}
 
     if sync_all:
