@@ -129,13 +129,24 @@ class PlexClient:
         of how many library locations exist or how Plex presents them.
         """
         norm = location_path.rstrip("/\\").replace("\\", "/").lower()
+        print(f"  Fetching track list to filter by location '{location_path}'...")
+        limit = 50000
         data = self._get(f"/library/sections/{section_id}/all", params={
             "type": 10,
             "X-Plex-Container-Start": 0,
-            "X-Plex-Container-Size": 50000,
+            "X-Plex-Container-Size": limit,
         })
+        mc = data["MediaContainer"]
+        total = mc.get("totalSize", mc.get("size", 0))
+        tracks = mc.get("Metadata", [])
+        if len(tracks) >= limit:
+            print(
+                f"  Warning: library has {total} tracks but only {limit} were fetched — "
+                f"some folders may be missed. Contact the developer to add pagination.",
+                file=sys.stderr,
+            )
         folders = set()
-        for track in data["MediaContainer"].get("Metadata", []):
+        for track in tracks:
             for media in track.get("Media", []):
                 for part in media.get("Part", []):
                     file_path = part.get("file", "").replace("\\", "/")
@@ -277,6 +288,8 @@ def main():
     # In "all" mode, filter folder_map to only folders whose tracks live under
     # SMART_PLAYLIST_FOLDERS. Skipped in single-folder mode — if the user names
     # a folder explicitly, create the playlist regardless of which location it's in.
+    if not sync_all and env.get("SMART_PLAYLIST_FOLDERS"):
+        print(f"  Note: SMART_PLAYLIST_FOLDERS is set but ignored in single-folder mode")
     if sync_all and env.get("SMART_PLAYLIST_FOLDERS"):
         location_folders = client.get_folders_for_location(section_id, env["SMART_PLAYLIST_FOLDERS"])
         if not location_folders:
