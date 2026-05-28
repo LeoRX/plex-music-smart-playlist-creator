@@ -16,10 +16,13 @@ Usage:
 Required .env variables (in same directory as this script):
     PLEX_URL            e.g. http://192.168.1.100:32400
     PLEX_TOKEN          your Plex authentication token
-    AUDIO_BASE_PATH     path to folder containing your music playlist directories
     PLEX_MUSIC_LIBRARY  name of the Plex Music library section (e.g. Music)
 
 Optional .env variables:
+    AUDIO_BASE_PATH     path to folder containing your music playlist directories
+                        (only needed for local path validation in single-folder mode)
+    PLEX_AUDIO_ROOT     folder name (not full path) to scope the Plex folder browse
+                        (only needed when the Music library has multiple root locations)
     SCAN_TIMEOUT        seconds to wait for library scan to finish (default: 120)
 """
 
@@ -302,7 +305,14 @@ def main():
         parent_id = folder_map.get(folder)
 
         if parent_id is None:
-            print(f"  Skipping '{folder}' (not yet indexed by Plex — try without --no-scan)")
+            if sync_all:
+                # Shouldn't happen — folder_map drives the list in all-mode
+                print(f"  Skipping '{folder}' (not yet indexed by Plex — try without --no-scan)")
+            elif audio_base is None:
+                # No local path to validate against — folder name came from the user
+                print(f"  Error: '{folder}' not found in Plex — check spelling and that Plex has scanned it")
+            else:
+                print(f"  Skipping '{folder}' (not yet indexed by Plex — try without --no-scan)")
             errors += 1
             continue
 
@@ -327,7 +337,7 @@ def main():
                                 print(f"  Overwritten: '{folder}' ({track_count} tracks)")
                                 created += 1
                     except Exception as e:
-                        print(f"  Error overwriting '{folder}': {e}")
+                        print(f"  Error overwriting '{folder}': {type(e).__name__}: {e}")
                         errors += 1
             else:
                 print(f"  Skipping '{folder}' (already exists, use --force to overwrite)")
@@ -351,7 +361,7 @@ def main():
                             print(f"  Created: '{folder}' ({track_count} tracks)")
                             created += 1
                 except Exception as e:
-                    print(f"  Error creating '{folder}': {e}")
+                    print(f"  Error creating '{folder}': {type(e).__name__}: {e}")
                     errors += 1
 
     suffix = " (dry-run)" if args.dry_run else ""
