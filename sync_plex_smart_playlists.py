@@ -129,7 +129,11 @@ class PlexClient:
         of how many library locations exist or how Plex presents them.
         """
         norm = location_path.rstrip("/\\").replace("\\", "/").lower()
-        data = self._get(f"/library/sections/{section_id}/all", params={"type": 10})
+        data = self._get(f"/library/sections/{section_id}/all", params={
+            "type": 10,
+            "X-Plex-Container-Start": 0,
+            "X-Plex-Container-Size": 50000,
+        })
         folders = set()
         for track in data["MediaContainer"].get("Metadata", []):
             for media in track.get("Media", []):
@@ -270,11 +274,17 @@ def main():
     existing = client.get_smart_playlists()
     folder_map = client.get_folder_map(section_id)
 
-    # If SMART_PLAYLIST_FOLDERS is set, filter folder_map to only folders whose
-    # tracks live under that path. This handles multi-root libraries where
-    # Plex flattens all locations into a single folder list.
-    if env.get("SMART_PLAYLIST_FOLDERS"):
+    # In "all" mode, filter folder_map to only folders whose tracks live under
+    # SMART_PLAYLIST_FOLDERS. Skipped in single-folder mode — if the user names
+    # a folder explicitly, create the playlist regardless of which location it's in.
+    if sync_all and env.get("SMART_PLAYLIST_FOLDERS"):
         location_folders = client.get_folders_for_location(section_id, env["SMART_PLAYLIST_FOLDERS"])
+        if not location_folders:
+            print(
+                f"Warning: SMART_PLAYLIST_FOLDERS '{env['SMART_PLAYLIST_FOLDERS']}' "
+                f"matched no tracks — check the path is correct",
+                file=sys.stderr,
+            )
         folder_map = {k: v for k, v in folder_map.items() if k in location_folders}
 
     if sync_all:

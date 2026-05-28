@@ -19,10 +19,10 @@ Automatically creates and maintains Plex smart playlists from the folder structu
 1. Connects to Plex using `PLEX_URL` + `PLEX_TOKEN`
 2. Optionally triggers a library scan and polls until complete
 3. Fetches the folder browser map (`GET /library/sections/{id}/folder`) to get a `{folder_name: parent_id}` mapping. Plex always returns a flat list of all top-level folders across all library locations.
-4. If `SMART_PLAYLIST_FOLDERS` is set, queries all tracks (`type=10`) and filters the folder map to only folders whose tracks have file paths under that location path — correctly scoping to one library location even when Plex flattens multiple roots.
+4. If `SMART_PLAYLIST_FOLDERS` is set and running in "all" mode, queries all tracks (`type=10`) and filters the folder map to only folders whose tracks have file paths under that location path. Skipped in single-folder mode — an explicitly named folder is always processed regardless of location.
 5. Determines folders to process — in "all" mode uses the (filtered) folder map; in single-folder mode uses the name passed on the CLI
-5. Creates smart playlists using the folder browser URI: `server://{machine_id}/com.plexapp.plugins.library/library/sections/{id}/folder?parent={parent_id}`
-6. Validates each playlist has > 0 tracks after creation
+6. Creates smart playlists using the folder browser URI: `server://{machine_id}/com.plexapp.plugins.library/library/sections/{id}/folder?parent={parent_id}`
+7. Validates each playlist has > 0 tracks after creation
 
 ### Plex API Notes
 
