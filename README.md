@@ -116,6 +116,19 @@ Folders to process: 4
 Done. Created: 3  Skipped: 1  Errors: 0
 ```
 
+When `SMART_PLAYLIST_FOLDERS` is set, the script fetches all tracks to filter folders by location — you'll see a progress line for this:
+
+```
+Connecting to Plex...
+  Library: 'Music' (section 11)
+Triggering library scan...
+  Scan complete.
+  Fetching track list to filter by location 'M:\metube\audio'...
+
+Folders to process: 4
+  ...
+```
+
 ## Configuration Reference
 
 All configuration lives in `.env` next to the script. The script resolves `.env` relative to its own file path, so it works from any working directory.
@@ -216,6 +229,12 @@ The playlist was created but matched no tracks. Usually means Plex hasn't finish
 
 **Folders from the wrong library location are getting playlists**
 Set `SMART_PLAYLIST_FOLDERS` to the full path of your playlist location (e.g. `M:\metube\audio`). The script will then filter to only folders whose tracks live under that path, ignoring other library locations.
+
+**"Note: SMART_PLAYLIST_FOLDERS is set but ignored in single-folder mode"**
+This is expected behaviour. When you name a specific folder on the command line, the location filter is bypassed — the playlist is always created regardless of which library location the folder belongs to. Only `all` mode respects `SMART_PLAYLIST_FOLDERS`.
+
+**"Warning: library has X tracks but only 50000 were fetched"**
+Your library exceeds the 50,000-track fetch limit used when filtering by `SMART_PLAYLIST_FOLDERS`. Some folders may be missed. Open a GitHub issue to request pagination support.
 
 **"cannot reach Plex at http://..."**
 Check your `PLEX_URL` is correct and that Plex is running. If accessing remotely, ensure the port is reachable.
