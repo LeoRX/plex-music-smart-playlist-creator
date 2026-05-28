@@ -51,7 +51,7 @@ PLEX_TOKEN=your-plex-token-here
 PLEX_MUSIC_LIBRARY=Music
 
 # Optional — only if your Music library has multiple root locations
-# SMART_PLAYLIST_FOLDERS=audio
+# PLEX_LOCATION_PATH=M:\metube\audio
 ```
 
 > **Finding your Plex token:** Sign in to [plex.tv](https://plex.tv), open any media item, click the three-dot menu → "Get Info" → "View XML". Your token is in the URL as `X-Plex-Token=...`. Full guide: https://support.plex.tv/articles/204059436
@@ -125,7 +125,7 @@ All configuration lives in `.env` next to the script. The script resolves `.env`
 | `PLEX_URL` | ✅ | — | Plex server URL including port, e.g. `http://192.168.1.100:32400` |
 | `PLEX_TOKEN` | ✅ | — | Plex authentication token |
 | `PLEX_MUSIC_LIBRARY` | ✅ | — | Name of your Plex Music library section, e.g. `Music` |
-| `SMART_PLAYLIST_FOLDERS` | ❌ | — | Folder name (not full path) that scopes the Plex folder browse to a specific library location. Only needed when your Music library has **multiple root locations** and your playlist folders are under just one of them. Example: if playlists live under `M:\metube\audio`, set `SMART_PLAYLIST_FOLDERS=audio`. Leave unset for single-root libraries. |
+| `PLEX_LOCATION_PATH` | ❌ | — | Full filesystem path of the library location whose folders should get smart playlists. Only needed when your Music library has **multiple root locations**. Plex flattens all locations into a single folder list — this filters by inspecting track file paths. Example: `PLEX_LOCATION_PATH=M:\metube\audio`. Leave unset for single-root libraries. |
 | `SCAN_TIMEOUT` | ❌ | `120` | Seconds to wait for a library scan to finish before continuing |
 
 ## Claude Code Skill (optional)
@@ -214,8 +214,8 @@ The folder exists on disk but Plex hasn't scanned it yet. Run without `--no-scan
 **"Warning: created 'X' but playlist has 0 tracks"**
 The playlist was created but matched no tracks. Usually means Plex hasn't finished indexing the folder. Wait a moment and re-run with `--force`.
 
-**"SMART_PLAYLIST_FOLDERS 'x' not found in library. Available: ..."**
-Your Music library has multiple root locations and the folder name in `SMART_PLAYLIST_FOLDERS` doesn't match any of them. The error message lists what's actually there — update `SMART_PLAYLIST_FOLDERS` to match exactly.
+**Folders from the wrong library location are getting playlists**
+Set `PLEX_LOCATION_PATH` to the full path of your playlist location (e.g. `M:\metube\audio`). The script will then filter to only folders whose tracks live under that path, ignoring other library locations.
 
 **"cannot reach Plex at http://..."**
 Check your `PLEX_URL` is correct and that Plex is running. If accessing remotely, ensure the port is reachable.
@@ -242,7 +242,7 @@ server://{machine_id}/com.plexapp.plugins.library/library/sections/{id}/folder?p
 
 This is more reliable than `track.location` (only works when each subfolder is added as a separate library location) or `media.part.file` (Plex does not support it as a smart playlist filter).
 
-**Multi-root libraries:** if your Music library has more than one root location, set `SMART_PLAYLIST_FOLDERS` to the folder name containing your playlists. The script then does a two-step browse: first finding that root's `parent_id` at the library level, then listing its children. This scopes playlist creation to only that location.
+**Multi-root libraries:** Plex flattens all library locations into a single folder list in its folder browser API. If you have multiple root locations and only want playlists for one of them, set `PLEX_LOCATION_PATH` to the full filesystem path of that location (e.g. `M:\metube\audio`). The script queries all tracks in the library, filters by file path prefix to identify which folders belong to that location, then only creates playlists for those folders.
 
 **Filesystem independence:** folder lists are derived entirely from the Plex API — no local filesystem access required, making the script portable to any machine with network access to Plex (e.g. Home Assistant).
 

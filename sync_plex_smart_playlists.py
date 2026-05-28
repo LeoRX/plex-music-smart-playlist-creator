@@ -19,9 +19,9 @@ Required .env variables (in same directory as this script):
     PLEX_MUSIC_LIBRARY  name of the Plex Music library section (e.g. Music)
 
 Optional .env variables:
-    SMART_PLAYLIST_FOLDERS  folder name (not full path) to scope the Plex folder browse
-                            (only needed when the Music library has multiple root locations)
-    SCAN_TIMEOUT            seconds to wait for library scan to finish (default: 120)
+    PLEX_LOCATION_PATH  full path of the library location whose folders get playlists
+                        (only needed when the Music library has multiple root locations)
+    SCAN_TIMEOUT        seconds to wait for library scan to finish (default: 120)
 """
 
 USAGE_EXAMPLES = """
@@ -101,48 +101,45 @@ class PlexClient:
             f"Library section '{library_name}' not found. Available: {available}"
         )
 
-    def get_folder_map(self, section_id, root_folder=None):
-        """Return {folder_name: parent_id} for playlist folders.
-
-        If root_folder is given, first locates that folder at the library root,
-        then browses its children. Use this when the Music library has multiple
-        root locations and you want to scope to a specific one (SMART_PLAYLIST_FOLDERS).
-        When root_folder is None, browses the library root directly — correct for
-        single-root libraries.
-        """
+    def get_folder_map(self, section_id):
+        """Return {folder_name: parent_id} by browsing the section's top-level folders."""
         xml_headers = {k: v for k, v in self.headers.items() if k != "Accept"}
+        r = requests.get(
+            f"{self.base_url}/library/sections/{section_id}/folder",
+            headers=xml_headers,
+            timeout=self.request_timeout,
+        )
+        r.raise_for_status()
+        result = {}
+        for item in ET.fromstring(r.text):
+            title = item.get("title")
+            key = item.get("key", "")
+            if title and "parent=" in key:
+                qs = parse_qs(urlparse(key).query)
+                pid = qs.get("parent", [None])[0]
+                if pid:
+                    result[title] = pid
+        return result
 
-        def _browse(parent_id=None):
-            params = {"parent": parent_id} if parent_id is not None else {}
-            r = requests.get(
-                f"{self.base_url}/library/sections/{section_id}/folder",
-                headers=xml_headers,
-                params=params,
-                timeout=self.request_timeout,
-            )
-            r.raise_for_status()
-            result = {}
-            for item in ET.fromstring(r.text):
-                title = item.get("title")
-                key = item.get("key", "")
-                if title and "parent=" in key:
-                    qs = parse_qs(urlparse(key).query)
-                    pid = qs.get("parent", [None])[0]
-                    if pid:
-                        result[title] = pid
-            return result
+    def get_folders_for_location(self, section_id, location_path):
+        """Return the set of folder names whose tracks live under location_path.
 
-        if root_folder:
-            root_map = _browse()
-            if root_folder not in root_map:
-                available = ", ".join(f"'{k}'" for k in sorted(root_map))
-                raise ValueError(
-                    f"SMART_PLAYLIST_FOLDERS '{root_folder}' not found in library. "
-                    f"Available: {available}"
-                )
-            return _browse(parent_id=root_map[root_folder])
-
-        return _browse()
+        Queries all tracks in the section and inspects their file paths to
+        determine which top-level folder each belongs to. This works regardless
+        of how many library locations exist or how Plex presents them.
+        """
+        norm = location_path.rstrip("/\\").replace("\\", "/").lower()
+        data = self._get(f"/library/sections/{section_id}/all", params={"type": 10})
+        folders = set()
+        for track in data["MediaContainer"].get("Metadata", []):
+            for media in track.get("Media", []):
+                for part in media.get("Part", []):
+                    file_path = part.get("file", "").replace("\\", "/")
+                    if file_path.lower().startswith(norm + "/"):
+                        folder = file_path[len(norm):].lstrip("/").split("/")[0]
+                        if folder:
+                            folders.add(folder)
+        return folders
 
     def trigger_scan(self, section_id):
         r = requests.get(
@@ -271,13 +268,14 @@ def main():
     sync_all = not args.folder or args.folder.lower() == "all"
 
     existing = client.get_smart_playlists()
-    # folder_map: {folder_name: parent_id} from Plex's folder browser
-    # Scoped to SMART_PLAYLIST_FOLDERS if set, otherwise browses the library root.
-    try:
-        folder_map = client.get_folder_map(section_id, root_folder=env.get("SMART_PLAYLIST_FOLDERS"))
-    except ValueError as e:
-        print(f"Error: {e}", file=sys.stderr)
-        sys.exit(1)
+    folder_map = client.get_folder_map(section_id)
+
+    # If PLEX_LOCATION_PATH is set, filter folder_map to only folders whose
+    # tracks live under that path. This handles multi-root libraries where
+    # Plex flattens all locations into a single folder list.
+    if env.get("PLEX_LOCATION_PATH"):
+        location_folders = client.get_folders_for_location(section_id, env["PLEX_LOCATION_PATH"])
+        folder_map = {k: v for k, v in folder_map.items() if k in location_folders}
 
     if sync_all:
         folders = sorted(folder_map.keys())
