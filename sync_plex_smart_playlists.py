@@ -312,11 +312,28 @@ def main():
     for folder in folders:
         parent_id = folder_map.get(folder)
 
+        # Plex webhooks can arrive before the folder browser endpoint has
+        # indexed the newly added top-level folder. In single-folder webhook
+        # mode we usually run with --no-scan, so briefly re-read the folder map
+        # instead of failing a valid folder during that indexing race.
+        if parent_id is None and not sync_all:
+            for attempt in range(1, 13):
+                print(
+                    f"  '{folder}' not visible in Plex folder browser yet; "
+                    f"retrying in 10s ({attempt}/12)..."
+                )
+                time.sleep(10)
+                folder_map = client.get_folder_map(section_id)
+                parent_id = folder_map.get(folder)
+                if parent_id is not None:
+                    print(f"  Found '{folder}' in Plex folder browser (parent {parent_id})")
+                    break
+
         if parent_id is None:
             if sync_all:
                 print(f"  Skipping '{folder}' (not yet indexed by Plex — try without --no-scan)")
             else:
-                print(f"  Error: '{folder}' not found in Plex — check spelling and that Plex has scanned it")
+                print(f"  Error: '{folder}' not found in Plex after waiting — check spelling and that Plex has scanned it")
             errors += 1
             continue
 
