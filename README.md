@@ -239,8 +239,7 @@ pip3 install requests
 ```yaml
 shell_command:
   plex_smart_list: >-
-    python3 /config/scripts/sync_plex_smart_playlists.py
-    "{{ folder }}" --no-scan >> /config/scripts/plex-sync.log 2>&1
+    sh -c 'python3 /config/scripts/sync_plex_smart_playlists.py "$0" --no-scan >> /config/scripts/plex-sync.log 2>&1' "{{ folder }}"
 ```
 
 Restart HA or reload the shell_command integration.
@@ -274,8 +273,11 @@ You have multiple root locations and haven't set `SMART_PLAYLIST_FOLDERS`. Set i
 **HA automation creates playlists for the wrong location**
 Update `base_path` inside the automation to match your `SMART_PLAYLIST_FOLDERS` path (forward slashes, lowercase, no trailing slash).
 
-**"not yet indexed by Plex — try without --no-scan"**
-Plex hasn't scanned the folder yet. Run without `--no-scan` to trigger a scan first.
+**"not visible in Plex folder browser yet; retrying..."**
+Plex fired the webhook before its folder browser API indexed the new folder. The script waits and rechecks automatically in single-folder mode.
+
+**"not found in Plex after waiting"**
+Plex still hasn't scanned or indexed the folder after the retry window. Run without `--no-scan` to trigger a scan first.
 
 **"Warning: created 'X' but playlist has 0 tracks"**
 Plex hasn't finished indexing the folder. Wait a moment and re-run with `--force`.
